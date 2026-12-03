@@ -1,0 +1,33 @@
+{
+    "type": "object",
+    "properties": {
+        "summary": {
+            "type": "string",
+            "description": "核心内容摘要，控制在50字以内"
+        },
+        "result": {
+            "type": "boolean",
+            "description": "任务执行结果，成功或者失败"
+        },
+        "finish_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "任务结束时间，严格使用 ISO 8601 格式并带时区，例如 2026-12-02T18:30:00+08:00"
+        },
+        "error": {
+            "type": "string",
+            "description": "任务失败的原因"
+        },
+        "target_file": {
+            "type": "string",
+            "description": "任务结果文件绝对路径"
+        }
+    },
+    "required": [
+        "summary",
+        "result",
+        "finish_at",
+        "target_file"
+    ],
+    "additionalProperties": false
+}

@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package agent;
+
+// 指定生成的 Go 代码包路径与包名
+option go_package = "./server/pb;pb";
+
+service AgentCaller {
+  rpc StartTask (AgentReq) returns (AgentResp);
+}
+
+message AgentReq {
+  string taskId = 1;
+  string workspace = 2;
+}
+
+message AgentResp {
+  string message = 1;
+  bool result = 2;
+  string targetFile = 3;
+}
