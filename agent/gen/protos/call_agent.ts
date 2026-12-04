@@ -24,7 +24,7 @@ export const protobufPackage = "agent";
 export const protobufFileName = "protos/call_agent.proto";
 
 export interface AgentReq {
-  taskId: string;
+  taskId: number;
   workspace: string;
 }
 
@@ -35,13 +35,13 @@ export interface AgentResp {
 }
 
 function createBaseAgentReq(): AgentReq {
-  return { taskId: "", workspace: "" };
+  return { taskId: 0, workspace: "" };
 }
 
 export const AgentReq: MessageFns<AgentReq> = {
   encode(message: AgentReq, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.taskId !== "") {
-      writer.uint32(10).string(message.taskId);
+    if (message.taskId !== 0) {
+      writer.uint32(8).int64(message.taskId);
     }
     if (message.workspace !== "") {
       writer.uint32(18).string(message.workspace);
@@ -63,11 +63,11 @@ export const AgentReq: MessageFns<AgentReq> = {
         const tag = reader.uint32();
         switch (tag >>> 3) {
           case 1: {
-            if (tag !== 10) {
+            if (tag !== 8) {
               break;
             }
 
-            message.taskId = reader.string();
+            message.taskId = longToNumber(reader.int64());
             continue;
           }
           case 2: {
@@ -92,15 +92,15 @@ export const AgentReq: MessageFns<AgentReq> = {
 
   fromJSON(object: any): AgentReq {
     return {
-      taskId: isSet(object.taskId) ? globalThis.String(object.taskId) : "",
+      taskId: isSet(object.taskId) ? globalThis.Number(object.taskId) : 0,
       workspace: isSet(object.workspace) ? globalThis.String(object.workspace) : "",
     };
   },
 
   toJSON(message: AgentReq): unknown {
     const obj: any = {};
-    if (message.taskId !== "") {
-      obj.taskId = message.taskId;
+    if (message.taskId !== 0) {
+      obj.taskId = Math.round(message.taskId);
     }
     if (message.workspace !== "") {
       obj.workspace = message.workspace;
@@ -113,7 +113,7 @@ export const AgentReq: MessageFns<AgentReq> = {
   },
   fromPartial<I extends Exact<DeepPartial<AgentReq>, I>>(object: I): AgentReq {
     const message = createBaseAgentReq();
-    message.taskId = object.taskId ?? "";
+    message.taskId = object.taskId ?? 0;
     message.workspace = object.workspace ?? "";
     return message;
   },
@@ -272,6 +272,17 @@ export type Exact<P, I> = P extends Builtin ? P
     & P
     & { [K in keyof P as Extract<K, keyof I>]: Exact<P[K], I[K & keyof I]> }
     & { [K in Exclude<keyof I, KeysOfUnion<P>>]: never };
+
+function longToNumber(int64: { toString(): string }): number {
+  const num = globalThis.Number(int64.toString());
+  if (num > globalThis.Number.MAX_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is larger than Number.MAX_SAFE_INTEGER");
+  }
+  if (num < globalThis.Number.MIN_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is smaller than Number.MIN_SAFE_INTEGER");
+  }
+  return num;
+}
 
 function isSet(value: any): boolean {
   return value !== null && value !== undefined;

@@ -1,4 +1,4 @@
-package main
+package service
 
 import (
 	"log"
@@ -10,7 +10,7 @@ var workspace_relative_dir = "dewu_workspace"
 
 var workspace_absolute_dir string
 
-func initTaskWorkspace(taskId string) (*string, error) {
+func InitTaskWorkspace(taskId string) (*string, error) {
 	taskWorkspace := filepath.Join(workspace_absolute_dir, taskId)
 
 	err := os.MkdirAll(taskWorkspace, 0755)

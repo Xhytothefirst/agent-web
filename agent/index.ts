@@ -9,14 +9,17 @@ async function main() {
         async startTask(call,callback){
             const taskId = call.request.taskId
             const workspace = call.request.workspace
-            console.log("taskId:"+taskId);
-            // const resp = await startTask("golang发展史,把回答写到md文件中", workspace)
-            const resp = {result:true,summary:"zongjie",target_file:"test"}
+            startTask("golang发展史,把回答写到md文件中",taskId, workspace)
+            .catch((err: unknown) => {
+                console.error(err);
+        
+            })
+            // const resp = {result:true,summary:"zongjie",target_file:"test"}
 
             callback(null, {
-                result: resp.result,
-                message: resp.summary,
-                targetFile: resp.target_file
+                result: true,
+                message: "test",
+                targetFile: "user"
             })
         }
     }

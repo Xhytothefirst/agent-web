@@ -10,7 +10,7 @@ service AgentCaller {
 }
 
 message AgentReq {
-  string taskId = 1;
+  int64 taskId = 1;
   string workspace = 2;
 }
 

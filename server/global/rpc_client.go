@@ -1,4 +1,4 @@
-package main
+package global
 
 import (
 	pb "agent-web/server/pb/protos"
@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-var agentClient pb.AgentCallerClient
+var AgentClient pb.AgentCallerClient
 
 func InitRpcClient() {
 	conn, err := grpc.NewClient(
@@ -19,5 +19,5 @@ func InitRpcClient() {
 		log.Fatalf("创建客户端连接失败: %v", err)
 	}
 
-	agentClient = pb.NewAgentCallerClient(conn)
+	AgentClient = pb.NewAgentCallerClient(conn)
 }

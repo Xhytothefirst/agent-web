@@ -23,7 +23,7 @@ const (
 
 type AgentReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        string                 `protobuf:"bytes,1,opt,name=taskId,proto3" json:"taskId,omitempty"`
+	TaskId        int64                  `protobuf:"varint,1,opt,name=taskId,proto3" json:"taskId,omitempty"`
 	Workspace     string                 `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -59,11 +59,11 @@ func (*AgentReq) Descriptor() ([]byte, []int) {
 	return file_protos_call_agent_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *AgentReq) GetTaskId() string {
+func (x *AgentReq) GetTaskId() int64 {
 	if x != nil {
 		return x.TaskId
 	}
-	return ""
+	return 0
 }
 
 func (x *AgentReq) GetWorkspace() string {
@@ -139,7 +139,7 @@ const file_protos_call_agent_proto_rawDesc = "" +
 	"\n" +
 	"\x17protos/call_agent.proto\x12\x05agent\"@\n" +
 	"\bAgentReq\x12\x16\n" +
-	"\x06taskId\x18\x01 \x01(\tR\x06taskId\x12\x1c\n" +
+	"\x06taskId\x18\x01 \x01(\x03R\x06taskId\x12\x1c\n" +
 	"\tworkspace\x18\x02 \x01(\tR\tworkspace\"]\n" +
 	"\tAgentResp\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x16\n" +
