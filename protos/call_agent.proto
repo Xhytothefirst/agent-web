@@ -12,10 +12,12 @@ service AgentCaller {
 message AgentReq {
   int64 taskId = 1;
   string workspace = 2;
+  string sourceFile = 3;
+  string model = 4;
+  uint32 quantity = 5;
 }
 
 message AgentResp {
   string message = 1;
   bool result = 2;
-  string targetFile = 3;
 }

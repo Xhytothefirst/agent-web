@@ -1,8 +1,10 @@
 package model
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
+
+	"github.com/labstack/echo/v5"
 )
 
 type ApiResp struct {
@@ -12,17 +14,20 @@ type ApiResp struct {
 }
 
 type SseResp struct {
-	TaskId int64  `json:"taskId"`
-	Status string `json:"status"`
+	TaskId    int64        `json:"taskId"`
+	TaskName  string       `json:"taskName"`
+	Progress  TaskProgress `json:"progress"`
+	Status    string       `json:"status"`
+	UpdatedAt *LocalTime   `json:"updatedAt"`
 }
 
-func SuccessApiResp(data any) ApiResp {
+func SuccessApiResp(c *echo.Context, data any) error {
 
-	return ApiResp{http.StatusOK, data, "ok"}
+	return c.JSON(http.StatusOK, ApiResp{http.StatusOK, data, "ok"})
 }
 
-func FailApiResp(message string) ApiResp {
-	return ApiResp{Code: http.StatusInternalServerError, Message: message}
+func FailApiResp(c *echo.Context, message string) error {
+	return c.JSON(http.StatusInternalServerError, ApiResp{Code: http.StatusInternalServerError, Message: message})
 }
 
 func (resp SseResp) ToSseEvent() string {

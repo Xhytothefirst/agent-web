@@ -1,25 +1,21 @@
 import { Server, ServerCredentials } from "@grpc/grpc-js";
 import { startTask, type ModelOutput } from "./codex.js";
-import { AgentCallerService, type AgentCallerServer } from "./gen/protos/call_agent.js";
+import {AgentCallerService, type AgentCallerServer, AgentReq} from "./gen/protos/call_agent.js";
 
 async function main() {
 
 
     const agentCaller: AgentCallerServer = {
         async startTask(call,callback){
-            const taskId = call.request.taskId
-            const workspace = call.request.workspace
-            startTask("golang发展史,把回答写到md文件中",taskId, workspace)
+            startTask(call.request)
             .catch((err: unknown) => {
                 console.error(err);
         
             })
-            // const resp = {result:true,summary:"zongjie",target_file:"test"}
 
             callback(null, {
                 result: true,
                 message: "test",
-                targetFile: "user"
             })
         }
     }

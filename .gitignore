@@ -1,3 +1,11 @@
-node_modules
+**node_modules
 pnpm-lock.yaml
 pnpm-workspace.yaml
+
+.idea
+.vscode
+
+openspec
+
+web/.nuxt
+web/.output

@@ -20,7 +20,7 @@
         },
         "target_file": {
             "type": "string",
-            "description": "任务结果文件绝对路径"
+            "description": "任务结果文件相对路径"
         }
     },
     "required": [
