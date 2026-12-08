@@ -13,7 +13,7 @@
        --go-grpc_out=server/pb --go-grpc_opt=paths=source_relative \
        protos/call_agent.proto
 
-       protoc --plugin=./node_modules/.bin/protoc-gen-ts_proto \
+       protoc --plugin=./agent/node_modules/.bin/protoc-gen-ts_proto \
        --ts_proto_out=./agent/gen \
        --ts_proto_opt=outputServices=grpc-js,esModuleInterop=true \
        protos/call_agent.proto
