@@ -30,6 +30,11 @@ func FailApiResp(c *echo.Context, message string) error {
 	return c.JSON(http.StatusInternalServerError, ApiResp{Code: http.StatusInternalServerError, Message: message})
 }
 
+// FailApiRespWithData 失败响应携带结构化数据（如设备占用信息）。
+func FailApiRespWithData(c *echo.Context, message string, data any) error {
+	return c.JSON(http.StatusInternalServerError, ApiResp{Code: http.StatusInternalServerError, Data: data, Message: message})
+}
+
 func (resp SseResp) ToSseEvent() string {
 	event, _ := json.Marshal(resp)
 

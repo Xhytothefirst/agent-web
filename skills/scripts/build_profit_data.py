@@ -3,9 +3,11 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from jsonl_checkpoint import read_results
+
 source = json.loads(Path("source_data.json").read_text(encoding="utf-8"))
-dewu = json.loads(Path("dewu_price_results.json").read_text(encoding="utf-8"))
-results = {item["sku"]: item for item in dewu["results"]}
+dewu_results = read_results(Path("dewu_price_results.jsonl"))
+results = {item["sku"]: item for item in dewu_results}
 
 STATUS_LABELS = {
     "enterprise_qualification_skipped": "需企业资质，已跳过",

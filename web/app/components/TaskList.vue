@@ -37,20 +37,22 @@ function statusLabel(status: string): string {
       <input ref="fileInput" type="file" class="file-input" @change="onFileChange" />
       <p v-if="createError" class="create-error">{{ createError }}</p>
     </div>
-    <div
-      v-for="t in tasks"
-      :key="t.id"
-      class="task-item"
-      :class="{ active: t.id === selectedId }"
-      @click="emit('select', t.id)"
-    >
-      <div class="name">{{ t.name }}</div>
-      <div class="time">{{ t.updatedAt ?? '—' }}</div>
-      <span class="tag" :class="t.status === 'finish' ? 'finish' : 'start'">
-        {{ statusLabel(t.status) }}
-      </span>
+    <div class="items">
+      <div
+        v-for="t in tasks"
+        :key="t.id"
+        class="task-item"
+        :class="{ active: t.id === selectedId }"
+        @click="emit('select', t.id)"
+      >
+        <div class="name">{{ t.name }}</div>
+        <div class="time">{{ t.updatedAt ?? '—' }}</div>
+        <span class="tag" :class="t.status === 'finish' ? 'finish' : 'start'">
+          {{ statusLabel(t.status) }}
+        </span>
+      </div>
+      <p v-if="tasks.length === 0" class="empty">暂无任务</p>
     </div>
-    <p v-if="tasks.length === 0" class="empty">暂无任务</p>
   </aside>
 </template>
 
@@ -59,8 +61,18 @@ function statusLabel(status: string): string {
   width: 240px;
   flex-shrink: 0;
   border-right: 1px solid #e5e7eb;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.create {
+  flex-shrink: 0;
   padding: 0.5rem;
+}
+.items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0.5rem 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;

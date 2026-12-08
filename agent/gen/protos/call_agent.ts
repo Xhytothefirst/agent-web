@@ -29,6 +29,7 @@ export interface AgentReq {
   sourceFile: string;
   model: string;
   quantity: number;
+  serial: string;
 }
 
 export interface AgentResp {
@@ -37,7 +38,7 @@ export interface AgentResp {
 }
 
 function createBaseAgentReq(): AgentReq {
-  return { taskId: 0, workspace: "", sourceFile: "", model: "", quantity: 0 };
+  return { taskId: 0, workspace: "", sourceFile: "", model: "", quantity: 0, serial: "" };
 }
 
 export const AgentReq: MessageFns<AgentReq> = {
@@ -56,6 +57,9 @@ export const AgentReq: MessageFns<AgentReq> = {
     }
     if (message.quantity !== 0) {
       writer.uint32(40).uint32(message.quantity);
+    }
+    if (message.serial !== "") {
+      writer.uint32(50).string(message.serial);
     }
     return writer;
   },
@@ -113,6 +117,14 @@ export const AgentReq: MessageFns<AgentReq> = {
             message.quantity = reader.uint32();
             continue;
           }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.serial = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -132,6 +144,7 @@ export const AgentReq: MessageFns<AgentReq> = {
       sourceFile: isSet(object.sourceFile) ? globalThis.String(object.sourceFile) : "",
       model: isSet(object.model) ? globalThis.String(object.model) : "",
       quantity: isSet(object.quantity) ? globalThis.Number(object.quantity) : 0,
+      serial: isSet(object.serial) ? globalThis.String(object.serial) : "",
     };
   },
 
@@ -152,6 +165,9 @@ export const AgentReq: MessageFns<AgentReq> = {
     if (message.quantity !== 0) {
       obj.quantity = Math.round(message.quantity);
     }
+    if (message.serial !== "") {
+      obj.serial = message.serial;
+    }
     return obj;
   },
 
@@ -165,6 +181,7 @@ export const AgentReq: MessageFns<AgentReq> = {
     message.sourceFile = object.sourceFile ?? "";
     message.model = object.model ?? "";
     message.quantity = object.quantity ?? 0;
+    message.serial = object.serial ?? "";
     return message;
   },
 };

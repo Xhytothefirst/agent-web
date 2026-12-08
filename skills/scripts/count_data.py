@@ -33,6 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from jsonl_checkpoint import read_results
+
 NS_MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 NS_PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
@@ -293,7 +295,7 @@ def count_records(records, columns):
 
 
 def load_json_tolerant(path):
-    """采集脚本逐 SKU 覆写 checkpoint，可能读到半截 JSON：重试一次。"""
+    """整文件 JSON（profit_data.json / source_data.json）可能读到半截：重试一次。"""
     for attempt in range(2):
         try:
             return json.loads(path.read_text(encoding="utf-8"))
@@ -305,15 +307,14 @@ def load_json_tolerant(path):
 
 
 def collect_progress(workspace, data_quantity, warnings):
-    path = workspace / "dewu_price_results.json"
+    path = workspace / "dewu_price_results.jsonl"
     if not path.is_file():
         return None
     try:
-        payload = load_json_tolerant(path)
-    except (json.JSONDecodeError, OSError) as exc:
-        warnings.append(f"dewu_price_results.json 读取失败（可能正在写入）：{exc}")
+        results = read_results(path, warnings)
+    except OSError as exc:
+        warnings.append(f"dewu_price_results.jsonl 读取失败：{exc}")
         return None
-    results = payload.get("results") or []
     status_counts = Counter(str(r.get("status") or "unknown") for r in results)
     completed = sum(1 for r in results if r.get("status") != "error")
     entries = priced = nulls = 0

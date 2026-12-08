@@ -15,6 +15,7 @@ message AgentReq {
   string sourceFile = 3;
   string model = 4;
   uint32 quantity = 5;
+  string serial = 6;
 }
 
 message AgentResp {

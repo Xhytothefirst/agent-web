@@ -12,11 +12,37 @@ Use this workflow when a spreadsheet contains product SKUs, size-level quantitie
 1. Use the spreadsheets skill for the input and final `.xlsx`. Use the computer-use skill when controlling the Windows phone-mirroring window. For Android page extraction, prefer the included `uiautomator2` collector because Dewu's moving text can make the system `uiautomator dump` wait forever.
 2. Run `scripts/prepare_source.py --input <xlsx> --output source_data.json` to preserve identifiers and extract the source rows. Confirm the SKU, size-description, quantity, and unit-cost columns before collection.
 3. Ensure the phone is unlocked, connected by ADB, Dewu Seller is logged in, and the seller “我要出售” search flow is open. Set `DEWU_SERIAL` when the target serial differs from the script default.
-4. Run `scripts/collect_dewu_prices.py` from a writable working directory. It checkpoints every SKU in `dewu_price_results.json`, so interrupted runs can resume. The progress log records per-SKU elapsed seconds; page transitions are polled with cheap selector queries and raw input events instead of fixed sleeps and idle-synced clicks.
-5. Run `scripts/build_profit_data.py` to create `profit_data.json`, then use the spreadsheets skill to produce one workbook with:
+4. Run `scripts/collect_dewu_prices.py` from a writable working directory. It appends each SKU result as one line to `dewu_price_results.jsonl` (append-only JSONL checkpoint), so interrupted runs can resume and a concurrent reader never sees a torn file. The progress log records per-SKU elapsed seconds; page transitions are polled with cheap selector queries and raw input events instead of fixed sleeps and idle-synced clicks.
+5. Profit export is on demand. A windowed collection run (any `DEWU_START_ROW`/`DEWU_END_ROW` set) stops after step 4: its deliverable is the accumulated `dewu_price_results.jsonl` (point `target_file` at it), and it MUST NOT automatically run `build_profit_data.py` or produce a workbook. Only when the user explicitly asks for the profit report, run `scripts/build_profit_data.py` to create `profit_data.json` from the accumulated JSONL (all collected rows, not just the last window), then use the spreadsheets skill to produce one workbook with:
    - `利润汇总`: one row per source SKU;
    - `尺码明细`: one row per normalized size and quantity;
    - `原始数据`: the source values used.
+   A full-table run (no window variables) keeps the existing behavior: collect, then build the profit workbook as before.
+
+## Row-range controls
+
+Row numbers are 1-based data rows (header excluded), matching `source_index` in the results.
+
+- `DEWU_START_ROW` / `DEWU_END_ROW`: inclusive collection window; defaults are the first and last row. Non-destructive: checkpoint results outside the window are preserved as-is, whatever their status. Invalid values (non-integer, START < 1, END < START) fail before any device or checkpoint operation. END is clamped to the last row; START beyond the last row collects nothing.
+- `DEWU_LIMIT`: prefix cap over the whole table (first N rows only). With a window set, the effective range is the intersection of the window and the prefix.
+- `DEWU_RESTART_FROM`: discard checkpoint results with `source_index` >= N and recollect them. Destructive; a backup is written to `dewu_price_results.backup.jsonl` before any deletion. With a window set, only results inside the window are discarded.
+- `DEWU_RETRY_SKUS`: comma-separated SKUs to recollect. With a window set, only results inside the window are discarded.
+- Without window variables, `DEWU_LIMIT` / `DEWU_RESTART_FROM` / `DEWU_RETRY_SKUS` behave exactly as before.
+
+Progress logs and the COMPLETE line count rows in the effective range; `source_index` stays the whole-table row number so windowed runs merge cleanly with full-table checkpoints.
+
+Example: collect only rows 10–20, keeping all other checkpoint results:
+
+```bash
+DEWU_START_ROW=10 DEWU_END_ROW=20 python scripts/collect_dewu_prices.py
+```
+
+## JSONL checkpoint
+
+- The checkpoint is `dewu_price_results.jsonl` (override with `DEWU_RESULTS_JSONL`): one JSON result record per line, appended per SKU. Earlier lines are never rewritten during collection, so `count_data.py` can read progress mid-run without torn reads.
+- Resume reads all complete lines and resolves duplicates by `source_index` last-wins; a trailing partial line (an in-progress append) is skipped. The done-set is by SKU: completed SKUs are skipped, `error` rows are retried.
+- Destructive filters (`DEWU_RESTART_FROM` / `DEWU_RETRY_SKUS`) back up the current file to `dewu_price_results.backup.jsonl`, then compact-rewrite the survivors. The legacy `dewu_price_results.json` is no longer written or read.
+- The profit workbook is a separate, on-demand export from the accumulated JSONL (see Required workflow step 5); a windowed run's deliverable is the JSONL itself.
 
 ## Matching rules
 

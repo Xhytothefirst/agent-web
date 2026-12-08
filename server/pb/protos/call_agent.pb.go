@@ -28,6 +28,7 @@ type AgentReq struct {
 	SourceFile    string                 `protobuf:"bytes,3,opt,name=sourceFile,proto3" json:"sourceFile,omitempty"`
 	Model         string                 `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
 	Quantity      uint32                 `protobuf:"varint,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Serial        string                 `protobuf:"bytes,6,opt,name=serial,proto3" json:"serial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -97,6 +98,13 @@ func (x *AgentReq) GetQuantity() uint32 {
 	return 0
 }
 
+func (x *AgentReq) GetSerial() string {
+	if x != nil {
+		return x.Serial
+	}
+	return ""
+}
+
 type AgentResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
@@ -153,7 +161,7 @@ var File_protos_call_agent_proto protoreflect.FileDescriptor
 
 const file_protos_call_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17protos/call_agent.proto\x12\x05agent\"\x92\x01\n" +
+	"\x17protos/call_agent.proto\x12\x05agent\"\xaa\x01\n" +
 	"\bAgentReq\x12\x16\n" +
 	"\x06taskId\x18\x01 \x01(\x03R\x06taskId\x12\x1c\n" +
 	"\tworkspace\x18\x02 \x01(\tR\tworkspace\x12\x1e\n" +
@@ -161,7 +169,8 @@ const file_protos_call_agent_proto_rawDesc = "" +
 	"sourceFile\x18\x03 \x01(\tR\n" +
 	"sourceFile\x12\x14\n" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x12\x1a\n" +
-	"\bquantity\x18\x05 \x01(\rR\bquantity\"=\n" +
+	"\bquantity\x18\x05 \x01(\rR\bquantity\x12\x16\n" +
+	"\x06serial\x18\x06 \x01(\tR\x06serial\"=\n" +
 	"\tAgentResp\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\bR\x06result2=\n" +

@@ -32,16 +32,29 @@ const CodexTaskSchema=z.object({
 
 type CodexTask = z.infer<typeof CodexTaskSchema>;
 
-const codex = new Codex({
-})
+// createTaskCodex 每任务创建独立 Codex 实例，经 env 注入 DEWU_SERIAL。
+// SDK 给定 env 后不继承 process.env，必须完整展开（过滤 undefined）；
+// 不改共享 process.env，避免并发任务串号。serial 为空则不注入（防御性旧行为）。
+function createTaskCodex(serial: string): Codex {
+    if (!serial) {
+        return new Codex({})
+    }
+    const env: Record<string, string> = {}
+    for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined) env[key] = value
+    }
+    env.DEWU_SERIAL = serial
+    return new Codex({ env })
+}
 
-const filePath = path.resolve(import.meta.dirname, '../model_scheme.json')
+const filePath = path.resolve(import.meta.dirname, '../model_schema.json')
 const schema = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
 
-const batch = 5
+const batch = 50
 
 async function startTask(agentReq: AgentReq): Promise<void> {
 
+    const codex = createTaskCodex(agentReq.serial)
 
     for (let start: number = 1; start < agentReq.quantity; start+=batch) {
         let end: number = start + batch - 1;
@@ -54,7 +67,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
             skipGitRepoCheck: true
         })
 
-        const prompt = "使用dewu-profit-compare skill,抓取数据,窗口是"+start+","+end
+        const prompt = "使用dewu-profit-compare skill,抓取数据,窗口是"+start+","+end+";完成后按 outputSchema 返回 JSON。"
         const result = await thread.run(prompt, {
             outputSchema: schema
         })
@@ -66,7 +79,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         console.log(output);
 
         const codexTask: CodexTask = CodexTaskSchema.parse({
-            isFinished: end == agentReq.quantity,
+            isFinished: false,
             windowStart: start,
             windowEnd: end,
             total: agentReq.quantity,
@@ -78,11 +91,35 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         console.log("回调结果：" + resp.status);
     }
 
-
-
+    //完成数据抓取,开始导出结果（钉死 repo 脚本路径，禁止重写脚本与额外考据，压缩导出 turn 耗时）
+    const prompt = `导出利润Excel：直接使用现有脚本与工具，不要重写或新建脚本，不要做额外的尺码归一化研究。完成后按 outputSchema 返回 JSON。`
+    const thread = codex.startThread({
+        workingDirectory: agentReq.workspace,
+        sandboxMode: "danger-full-access",
+        approvalPolicy: "never",
+        model: agentReq.model,
+        skipGitRepoCheck: true
+    })
+    const result = await thread.run(prompt, {
+        outputSchema: schema
+    })
+    const output: ModelOutput = ModelOutputSchema.parse(JSON.parse(result.finalResponse))
+    output.task_id = agentReq.taskId
+    output.workspace = agentReq.workspace
+    const codexTask: CodexTask = CodexTaskSchema.parse({
+        isFinished: true,
+        windowStart: 0,
+        windowEnd: agentReq.quantity,
+        total: agentReq.quantity,
+        threadId: thread.id,
+        modelOutput: output
+    });
+    
+    const resp = await api.post("/internal/agent-result", codexTask)
+    console.log("回调结果：" + resp.status);
     // rmdirSync(workspace)
     // return output
 }
 
 export type { ModelOutput }
-export { startTask }
+export { startTask, createTaskCodex }

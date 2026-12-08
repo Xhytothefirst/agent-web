@@ -19,13 +19,29 @@ except ModuleNotFoundError:
     raise SystemExit("缺少 uiautomator2 依赖：请在项目目录用 .venv/bin/python 或 uv run 执行")
 from lxml import etree
 
+from row_window import (
+    WindowError,
+    effective_range,
+    format_complete,
+    format_progress,
+    parse_window,
+)
+from jsonl_checkpoint import append_result, prepare_checkpoint
+
 SERIAL = os.environ.get("DEWU_SERIAL", "a44f8e4e")
 SOURCE_PATH = Path(os.environ.get("DEWU_SOURCE_JSON", "source_data.json"))
-OUTPUT_PATH = Path(os.environ.get("DEWU_RESULTS_JSON", "dewu_price_results.json"))
+OUTPUT_PATH = Path(os.environ.get("DEWU_RESULTS_JSONL", "dewu_price_results.jsonl"))
 LOG_PATH = Path(os.environ.get("DEWU_LOG_PATH", "dewu_price_progress.log"))
 
 source = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
 rows = source["records"]
+# Validate the row window before any device connection or checkpoint write:
+# invalid parameters must fail fast without side effects.
+try:
+    WINDOW = parse_window(os.environ.get("DEWU_START_ROW"), os.environ.get("DEWU_END_ROW"), len(rows))
+    RUN_RANGE = effective_range(WINDOW, os.environ.get("DEWU_LIMIT"), len(rows))
+except WindowError as exc:
+    raise SystemExit(f"行窗口参数错误：{exc}")
 device = u2.connect_usb(SERIAL)
 device.settings["wait_timeout"] = 0.0
 
@@ -606,28 +622,18 @@ def search_sku(sku, prev_status=None):
 
 
 def main():
-    existing = json.loads(OUTPUT_PATH.read_text(encoding="utf-8")) if OUTPUT_PATH.exists() else {"results": []}
     # Product-level restrictions and unavailable details are final annotated outcomes.
     # Only transient technical errors are retried after an interrupted run.
-    retry_statuses = {"error"}
     restart_from = int(os.environ.get("DEWU_RESTART_FROM", len(rows) + 1))
     retry_skus = {sku.strip() for sku in os.environ.get("DEWU_RETRY_SKUS", "").split(",") if sku.strip()}
-    results = [
-        result for result in existing.get("results", [])
-        if result.get("status") not in retry_statuses
-        and int(result.get("source_index", 0)) < restart_from
-        and result.get("sku") not in retry_skus
-    ]
-    done = {result["sku"] for result in results}
-    if len(results) < len(existing.get("results", [])):
-        # Destructive resume filters (DEWU_RESTART_FROM / DEWU_RETRY_SKUS) must not
-        # silently destroy the checkpoint; keep a backup of the previous state.
-        backup = OUTPUT_PATH.with_name(OUTPUT_PATH.stem + ".backup.json")
-        backup.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
-    run_limit = int(os.environ.get("DEWU_LIMIT", len(rows)))
+    # Window-scoped destructive filters; results outside the window are preserved.
+    # prepare_checkpoint backs up (.backup.jsonl) and compact-rewrites only on removal.
+    results, done = prepare_checkpoint(OUTPUT_PATH, WINDOW, restart_from, retry_skus)
+    run_start, run_end = RUN_RANGE
+    window_rows = [(index, rows[index - 1]) for index in range(run_start, run_end + 1)]
     prev_status = None
 
-    for index, row in enumerate(rows[:run_limit], start=1):
+    for index, row in window_rows:
         sku = str(row.get("物料编号", "")).strip()
         if not sku or sku in done:
             continue
@@ -652,14 +658,14 @@ def main():
             **result,
         }
         results.append(record)
-        OUTPUT_PATH.write_text(json.dumps({"source_path": source["source_path"], "results": results}, ensure_ascii=False, indent=2), encoding="utf-8")
-        line = f"{now_iso()} {len(results)}/{len(rows)} {sku} {result['status']} {elapsed:.1f}s"
+        append_result(OUTPUT_PATH, record)
+        line = format_progress(now_iso(), results, RUN_RANGE, len(rows), sku, result["status"], elapsed)
         with LOG_PATH.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
         print(line, flush=True)
         time.sleep(0.05)
 
-    print(f"COMPLETE {len(results)}/{len(rows)}", flush=True)
+    print(format_complete(results, RUN_RANGE, len(rows)), flush=True)
 
 
 if __name__ == "__main__":

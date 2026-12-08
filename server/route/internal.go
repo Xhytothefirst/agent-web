@@ -3,6 +3,7 @@ package route
 import (
 	"agent-web/server/global"
 	"agent-web/server/model"
+	"agent-web/server/service"
 	"context"
 	"errors"
 	"net/http"
@@ -17,6 +18,26 @@ import (
 func RouteInternal() {
 	internalGroup := global.Server.Group("/internal")
 	internalGroup.POST("/agent-result", agentResult)
+	internalGroup.POST("/device-release", deviceRelease)
+}
+
+// deviceRelease agent 失败回调：只释放设备锁，MUST NOT 改变任务状态。
+func deviceRelease(c *echo.Context) error {
+	var req struct {
+		TaskId int64 `json:"taskId"`
+	}
+	if err := c.Bind(&req); err != nil || req.TaskId == 0 {
+		return c.JSON(http.StatusBadRequest, "参数错误")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	released, err := service.ReleaseDeviceByTask(ctx, req.TaskId)
+	if err != nil {
+		return global.ErrorHandler(c, err, "设备锁释放失败")
+	}
+	return model.SuccessApiResp(c, map[string]any{"released": released})
 }
 
 func agentResult(c *echo.Context) error {
@@ -58,6 +79,12 @@ func agentResult(c *echo.Context) error {
 			return global.ErrorHandler(c, err, "")
 		}
 
+		// 任务完成：显式释放该任务的设备锁（只删锁；失败仅日志，可人工兑底）
+		if _, err := service.ReleaseDeviceByTask(ctx, *modelOutput.TaskId); err != nil {
+			global.Server.Logger.Error("设备锁释放失败", "err", err)
+		}
+
+		global.Rdb.Del(ctx, TaskInfoKey+strconv.FormatInt(task.ID, 10))
 	}
 
 	global.Rdb.Set(

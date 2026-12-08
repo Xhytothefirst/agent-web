@@ -1,7 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useEventSource } from '@vueuse/core'
-import axios from 'axios'
-import { api } from '../utils/api'
+import { api, serverErrorMessage } from '../utils/api'
 import { applyCreated, applyEvent, applyInfo, parseFilename, reconcile, sortTasks } from '../utils/taskStore'
 import type { ApiResp, SseTaskEvent, Task } from '../types/task'
 
@@ -21,6 +20,9 @@ export function useTaskBoard() {
   const downloading = ref(false)
   const uploading = ref(false)
   const createError = ref<string | null>(null)
+  /** 后端 500 的 message；app.vue watch 后右侧弹 ElNotification（3s 自动消失）。
+   * 每次置为新对象，连续相同 message 也能再次触发 */
+  const serverError = ref<{ message: string } | null>(null)
 
   const { data, status } = useEventSource('/task/sse', ['task'], {
     autoReconnect: { retries: -1, delay: 2000 },
@@ -44,8 +46,10 @@ export function useTaskBoard() {
       if (selectedId.value == null && sorted.value.length > 0) {
         selectedId.value = sorted.value[0]!.id
       }
-    } catch {
-      /* 保留本地状态 */
+    } catch (e) {
+      // 保留本地状态；500 时右侧弹通知
+      const msg = await serverErrorMessage(e)
+      if (msg) serverError.value = { message: msg }
     }
   }
 
@@ -64,19 +68,23 @@ export function useTaskBoard() {
     try {
       const resp = await api.get<ApiResp<Task>>(`/task/info/${id}`)
       applyInfo(tasks, id, resp.data.data?.progress ?? null)
-    } catch {
-      /* 保留本地已知进度 */
+    } catch (e) {
+      // 保留本地已知进度；500 时右侧弹通知
+      const msg = await serverErrorMessage(e)
+      if (msg) serverError.value = { message: msg }
     }
   })
 
   function select(id: number) {
+    serverError.value = null
     selectedId.value = id
   }
 
-  /** 创建任务：上传→幂等 upsert→自动选中；失败通用提示、选中不变（spec：任务创建） */
+  /** 创建任务：上传→幂等 upsert→自动选中；500 右侧弹通知，其他失败左侧通用提示（spec：任务创建） */
   async function createTask(file: File) {
     uploading.value = true
     createError.value = null
+    serverError.value = null
     try {
       const form = new FormData()
       form.append('file', file)
@@ -86,17 +94,20 @@ export function useTaskBoard() {
       if (!created) throw new Error('empty response')
       applyCreated(tasks, created)
       select(created.id)
-    } catch {
-      createError.value = '创建失败'
+    } catch (e) {
+      const msg = await serverErrorMessage(e)
+      if (msg) serverError.value = { message: msg }
+      else createError.value = '创建失败'
     } finally {
       uploading.value = false
     }
   }
 
-  /** finish 任务结果下载：axios blob → a[download]；失败解析 Blob 错误体提示 */
+  /** finish 任务结果下载：axios blob → a[download]；500 右侧弹通知，其他失败按钮下方提示 */
   async function downloadResult(task: Task) {
     downloading.value = true
     downloadError.value = null
+    serverError.value = null
     try {
       const resp = await api.get(`/task/target-file/${task.id}`, { responseType: 'blob' })
       const disposition = resp.headers['content-disposition'] as string | undefined
@@ -110,16 +121,9 @@ export function useTaskBoard() {
       a.remove()
       URL.revokeObjectURL(url)
     } catch (e) {
-      let msg = '下载失败'
-      if (axios.isAxiosError(e) && e.response?.data instanceof Blob) {
-        try {
-          const parsed = JSON.parse(await (e.response.data as Blob).text())
-          if (parsed?.message) msg = parsed.message
-        } catch {
-          /* 保留默认提示 */
-        }
-      }
-      downloadError.value = msg
+      const msg = await serverErrorMessage(e)
+      if (msg) serverError.value = { message: msg }
+      else downloadError.value = '下载失败'
     } finally {
       downloading.value = false
     }
@@ -134,6 +138,7 @@ export function useTaskBoard() {
     createTask,
     uploading,
     createError,
+    serverError,
     status,
     downloadResult,
     downloadError,

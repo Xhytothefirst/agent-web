@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
+import { AxiosError } from 'axios'
+import type { AxiosResponse } from 'axios'
 import type { Task } from '../app/types/task'
 
-// mock axios 实例
+// mock axios 实例（保留真实的 serverErrorMessage 等工具函数）
 const { getMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn() }))
-vi.mock('../app/utils/api', () => ({ api: { get: getMock, post: postMock } }))
+vi.mock('../app/utils/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../app/utils/api')>()),
+  api: { get: getMock, post: postMock },
+}))
 
 // 受控 EventSource：记录实例，手动触发 open/message/error
 class FakeEventSource {
@@ -37,6 +42,14 @@ function task(id: number, updatedAt: string, extra: Partial<Task> = {}): Task {
   return { id, name: `任务${id}`, status: 'start', progress: null, updatedAt, ...extra }
 }
 const ok = <T>(data: T) => ({ data: { code: 200, data, message: 'ok' } })
+
+/** 构造后端 FailApiResp 风格的 500 错误；blob=true 模拟下载场景的 Blob 错误体 */
+function err500(message: string | null, blob = false): AxiosError {
+  const body = { code: 500, ...(message != null ? { message } : {}) }
+  const data = blob ? new Blob([JSON.stringify(body)], { type: 'application/json' }) : body
+  return new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', undefined, undefined,
+    { status: 500, data } as unknown as AxiosResponse)
+}
 
 async function settle() {
   for (let i = 0; i < 4; i++) { await nextTick(); await Promise.resolve() }
@@ -195,5 +208,126 @@ describe('createTask', () => {
     await pending
     await settle()
     expect(board.selectedId.value).toBe(99)
+  })
+})
+
+describe('500 错误展示（serverError 触发右侧通知）', () => {
+  it('createTask 500：展示后端 message，左侧无通用提示，选中与列表不变', async () => {
+    getMock.mockResolvedValue(ok([task(1, '2026-12-06 10:00:00')]))
+    const board = useTaskBoard()
+    await settle()
+
+    postMock.mockRejectedValue(err500('无空闲得物设备'))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    await settle()
+
+    expect(board.serverError.value).toEqual({ message: '无空闲得物设备' })
+    expect(board.createError.value).toBeNull()
+    expect(board.selectedId.value).toBe(1)
+    expect(board.tasks.size).toBe(1)
+    expect(board.uploading.value).toBe(false)
+  })
+
+  it('createTask 500 无 message：回退通用提示', async () => {
+    getMock.mockResolvedValue(ok([]))
+    const board = useTaskBoard()
+    await settle()
+
+    postMock.mockRejectedValue(err500(null))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    expect(board.serverError.value).toEqual({ message: '服务器错误（500）' })
+    expect(board.createError.value).toBeNull()
+  })
+
+  it('createTask 非 500 失败：保留左侧通用提示，serverError 为空', async () => {
+    getMock.mockResolvedValue(ok([]))
+    const board = useTaskBoard()
+    await settle()
+
+    postMock.mockRejectedValue(new Error('Network Error'))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    expect(board.createError.value).toBe('创建失败')
+    expect(board.serverError.value).toBeNull()
+  })
+
+  it('search 500：展示后端 message，不中断渲染', async () => {
+    getMock.mockRejectedValue(err500('数据库错误'))
+    const board = useTaskBoard()
+    await settle()
+    expect(board.serverError.value).toEqual({ message: '数据库错误' })
+    expect(board.sorted.value).toEqual([])
+  })
+
+  it('info 500：展示后端 message 且保留本地进度', async () => {
+    getMock.mockResolvedValue(ok([task(1, '2026-12-06 10:00:00', { progress: { current: 10, total: 100 } }), task(2, '2026-12-06 11:00:00')]))
+    const board = useTaskBoard()
+    await settle() // 默认选中 2，info 成功
+
+    getMock.mockRejectedValueOnce(err500('进度快照缺失'))
+    board.select(1)
+    await settle()
+    expect(board.serverError.value).toEqual({ message: '进度快照缺失' })
+    expect(board.tasks.get(1)!.progress).toEqual({ current: 10, total: 100 })
+  })
+
+  it('切换选中清除旧 500 提示；创建成功也清除', async () => {
+    getMock.mockResolvedValue(ok([task(1, '2026-12-06 10:00:00'), task(2, '2026-12-06 11:00:00')]))
+    const board = useTaskBoard()
+    await settle()
+
+    postMock.mockRejectedValueOnce(err500('无空闲得物设备'))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    expect(board.serverError.value).toEqual({ message: '无空闲得物设备' })
+
+    board.select(1)
+    expect(board.serverError.value).toBeNull()
+    await settle()
+    expect(board.serverError.value).toBeNull() // info 成功，保持空
+
+    postMock.mockRejectedValueOnce(err500('设备发现失败'))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    expect(board.serverError.value).toEqual({ message: '设备发现失败' })
+
+    postMock.mockResolvedValueOnce(ok(task(99, '2026-12-06 14:00:00')))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    expect(board.serverError.value).toBeNull()
+  })
+
+  it('下载 500：解析 Blob 错误体 message，走右侧通知而非按钮下方提示', async () => {
+    getMock.mockResolvedValue(ok([task(1, '2026-12-06 10:00:00', { status: 'finish' })]))
+    const board = useTaskBoard()
+    await settle()
+
+    getMock.mockRejectedValueOnce(err500('缺少结果', true))
+    await board.downloadResult(board.tasks.get(1)!)
+    expect(board.serverError.value).toEqual({ message: '缺少结果' })
+    expect(board.downloadError.value).toBeNull()
+    expect(board.downloading.value).toBe(false)
+  })
+
+  it('下载非 500 失败：保留按钮下方通用提示', async () => {
+    getMock.mockResolvedValue(ok([task(1, '2026-12-06 10:00:00', { status: 'finish' })]))
+    const board = useTaskBoard()
+    await settle()
+
+    getMock.mockRejectedValueOnce(new Error('Network Error'))
+    await board.downloadResult(board.tasks.get(1)!)
+    expect(board.downloadError.value).toBe('下载失败')
+    expect(board.serverError.value).toBeNull()
+  })
+
+  it('相同 message 连续 500：每次都是新对象，可重复触发通知', async () => {
+    getMock.mockResolvedValue(ok([]))
+    const board = useTaskBoard()
+    await settle()
+
+    postMock.mockRejectedValue(err500('无空闲得物设备'))
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    const first = board.serverError.value
+    await board.createTask(new File(['x'], 'a.xlsx'))
+    const second = board.serverError.value
+    expect(first).toEqual({ message: '无空闲得物设备' })
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first) // 新引用 → watch 再次触发
   })
 })
