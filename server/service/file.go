@@ -22,22 +22,22 @@ func UploadFile(file *multipart.FileHeader, uploadPath string) (*string, error) 
 
 	mime, err := mimetype.DetectReader(src)
 	if err != nil {
-		global.Server.Logger.Error("文件mimetype错误:", err)
+		global.Server.Logger.Error("文件mimetype错误:", "error", err)
 		return nil, errors.New("文件mimetype错误")
 	}
 	if _, err := src.Seek(0, io.SeekStart); err != nil {
-		global.Server.Logger.Error("重置文件指针:", err)
+		global.Server.Logger.Error("重置文件指针:", "error", err)
 		return nil, errors.New("重置文件指针")
 	}
 
 	dst, err := os.Create(filepath.Join(uploadPath, uuid.NewV7().String()+mime.Extension()))
 	if err != nil {
-		global.Server.Logger.Error("创建新文件失败:", err)
+		global.Server.Logger.Error("创建新文件失败:", "error", err)
 		return nil, errors.New("创建新文件失败")
 	}
 	defer dst.Close()
 	if _, err := io.Copy(dst, src); err != nil {
-		global.Server.Logger.Error("复制文件失败:", err)
+		global.Server.Logger.Error("复制文件失败:", "error", err)
 
 		return nil, errors.New("复制文件失败")
 	}

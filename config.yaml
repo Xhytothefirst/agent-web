@@ -1,2 +1,15 @@
 model: "qwen-token-plan/qwen3.8-flash"
 
+# MySQL / Redis 连接参数（两段均可选：整段删除即回退下方默认值）
+# 注意：段存在时 password 以写入值为准，漏写或 "" 即空密码，不回退默认密码
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: "123456"
+  database: agent
+
+redis:
+  addr: localhost:6379
+  password: ""
+  db: 1

@@ -35,6 +35,6 @@ func InitStaticWeb() {
 }
 
 func ErrorHandler(c *echo.Context, err error, message string) error {
-	Server.Logger.Error(message, err)
+	Server.Logger.Error(message, "error", err)
 	return c.JSON(http.StatusInternalServerError, model.ApiResp{Code: http.StatusInternalServerError, Message: message})
 }
