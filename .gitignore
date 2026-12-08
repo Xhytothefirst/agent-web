@@ -1,5 +1,4 @@
 **node_modules
-pnpm-lock.yaml
 pnpm-workspace.yaml
 
 .idea
@@ -9,3 +8,5 @@ openspec
 
 web/.nuxt
 web/.output
+
+**venv
