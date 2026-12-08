@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "build": "tsc && node -e \"require('fs').copyFileSync('model_schema.json','dist/model_schema.json')\"",
     "start": "node dist/index.js"
   },
   "dependencies": {
@@ -19,6 +19,6 @@
     "@types/node": "^26.6.11",
     "ts-proto": "^2.23.11",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "catalog:"
   }
 }

@@ -30,6 +30,9 @@ func main() {
 	route.RouteTask()
 	route.RouteInternal()
 
+	// 静态托管必须在 API 路由之后注册（见 InitStaticWeb 注释）
+	global.InitStaticWeb()
+
 	service.InitWorkspace()
 
 	if err := config.Start(context.Background(), global.Server); err != nil {

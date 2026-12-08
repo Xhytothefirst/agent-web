@@ -47,7 +47,7 @@ function createTaskCodex(serial: string): Codex {
     return new Codex({ env })
 }
 
-const filePath = path.resolve(import.meta.dirname, '../model_schema.json')
+const filePath = path.resolve(import.meta.dirname, 'model_schema.json')
 const schema = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
 
 const batch = 50

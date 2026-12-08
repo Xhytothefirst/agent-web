@@ -7,6 +7,23 @@
 
     /skills下的skill需要迁移到Codex Agent可以识别的位置
 
+### 构建与分发
+
+    一条命令产出内嵌 web UI 的双平台可执行文件：
+
+       ./scripts/build.sh
+
+    产物：dist/agent-web-linux-amd64 与 dist/agent-web-windows-amd64.exe
+    dist/ 同时包含 config.yaml，linux 产物可就地启动；Windows 取 exe + config.yaml 同目录部署
+    流程：nuxt generate -> 拷贝静态产物到 server/webdist/public -> 交叉编译（CGO_ENABLED=0）
+    构建机需 bash（Linux/macOS/WSL/Git Bash）；目标平台与构建机无关，新增平台改脚本内矩阵即可
+
+    部署约定：
+    - 可执行文件与 config.yaml 放同一目录，并从该目录启动（服务读取 CWD 下的 ./config.yaml，缺失即退出）
+    - MySQL、Redis、agent（Node + codex）为外部运行时依赖，不随 exe 打包，需另行就位
+      agent 就位：pnpm --filter agent build 后 pnpm --filter agent start（加载 agent/dist/index.js），运行时需已安装 node_modules
+    - 启动后访问 http://<host>:1323/ 即为任务看板，无需另行部署前端
+
 ### protoc生成命令
 
        protoc --go_out=server/pb --go_opt=paths=source_relative \

@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
-    "typescript": "~5.9.3",
+    "typescript": "catalog:",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.0"
   }

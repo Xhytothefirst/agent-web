@@ -8,5 +8,10 @@ openspec
 
 web/.nuxt
 web/.output
+web/dist
+
+dist/
+server/webdist/public/*
+!server/webdist/public/.gitkeep
 
 **venv
