@@ -1,0 +1,12 @@
+packages:
+  - agent
+  - web
+
+catalog:
+  axios: ^1.22.0
+  typescript: ~5.9.3
+
+allowBuilds:
+  core-js: false
+  esbuild: true
+  protobufjs: true

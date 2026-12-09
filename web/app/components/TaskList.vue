@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import ElPagination from 'element-plus/es/components/pagination/index'
+import 'element-plus/es/components/pagination/style/css'
 import type { Task } from '../types/task'
 
 defineProps<{
@@ -7,11 +9,15 @@ defineProps<{
   selectedId: number | null
   uploading: boolean
   createError: string | null
+  page: number
+  pageSize: number
+  total: number
 }>()
 
 const emit = defineEmits<{
   select: [id: number]
   create: [file: File]
+  'page-change': [page: number]
 }>()
 
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -46,12 +52,25 @@ function statusLabel(status: string): string {
         @click="emit('select', t.id)"
       >
         <div class="name">{{ t.name }}</div>
-        <div class="time">{{ t.updatedAt ?? '—' }}</div>
+        <div class="time">{{ t.createdAt ?? '—' }}</div>
         <span class="tag" :class="t.status === 'finish' ? 'finish' : 'start'">
           {{ statusLabel(t.status) }}
         </span>
       </div>
       <p v-if="tasks.length === 0" class="empty">暂无任务</p>
+    </div>
+    <div class="pager">
+      <div class="total">共 {{ total }} 条</div>
+      <ElPagination
+        v-if="total > pageSize"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :pager-count="5"
+        small
+        layout="prev, pager, next"
+        @current-change="(p: number) => emit('page-change', p)"
+      />
     </div>
   </aside>
 </template>
@@ -139,5 +158,18 @@ function statusLabel(status: string): string {
   color: #9ca3af;
   font-size: 13px;
   text-align: center;
+}
+.pager {
+  flex-shrink: 0;
+  border-top: 1px solid #e5e7eb;
+  padding: 0.5rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.total {
+  font-size: 12px;
+  color: #9ca3af;
 }
 </style>

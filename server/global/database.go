@@ -1,6 +1,7 @@
 package global
 
 import (
+	"agent-web/server/dao"
 	"agent-web/server/model"
 	"fmt"
 	"log"
@@ -14,10 +15,10 @@ import (
 
 var Database *gorm.DB
 
-// buildMySQLDSN 由解析后的配置生成 DSN。
+// BuildMySQLDSN 由解析后的配置生成 DSN。
 // 功能性参数（charset=utf8mb4、parseTime=True、loc=Local）固定不可配；
 // 用驱动 FormatDSN 而非手拼，保证特殊字符密码正确转义。
-func buildMySQLDSN(cfg MySQLConfig) string {
+func BuildMySQLDSN(cfg MySQLConfig) string {
 	dsnCfg := mysqldriver.NewConfig()
 	dsnCfg.User = cfg.User
 	dsnCfg.Passwd = cfg.Password
@@ -31,7 +32,7 @@ func buildMySQLDSN(cfg MySQLConfig) string {
 }
 
 func InitDatabase() {
-	dsn := buildMySQLDSN(Config.ResolvedMySQL())
+	dsn := BuildMySQLDSN(Config.ResolvedMySQL())
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		SkipDefaultTransaction: false,
 	})
@@ -41,9 +42,15 @@ func InitDatabase() {
 		os.Exit(1)
 	}
 	Database = db
+	// 注意：不要在这里 import dao 并调用 dao.SetDefault。
+	// generator.go 依赖本包，而 dao 由 generator 生成，
+	// 在此引用 dao 会让生成器自身编译失败（先有鸡还是先有蛋）。
+	// dao.SetDefault 已移到 main.go，在 InitDatabase 之后调用。
 	err = Database.AutoMigrate(&model.Task{})
 	if err != nil {
 		log.Fatalf("自动建表失败:%v", err)
 		os.Exit(1)
 	}
+	dao.SetDefault(Database)
+
 }

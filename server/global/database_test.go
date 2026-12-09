@@ -11,7 +11,7 @@ import (
 // 特殊字符密码（含 @/:）生成的 DSN 必须可被驱动正确解析回原值。
 func TestBuildMySQLDSNSpecialCharPassword(t *testing.T) {
 	cfg := MySQLConfig{Host: "127.0.0.1", Port: 3306, User: "root", Password: "p@ss:word", Database: "agent"}
-	parsed, err := mysqldriver.ParseDSN(buildMySQLDSN(cfg))
+	parsed, err := mysqldriver.ParseDSN(BuildMySQLDSN(cfg))
 	if err != nil {
 		t.Fatalf("DSN 解析失败: %v", err)
 	}
@@ -26,7 +26,7 @@ func TestBuildMySQLDSNSpecialCharPassword(t *testing.T) {
 // 功能性参数固定携带，不依赖任何用户配置。
 func TestBuildMySQLDSNFunctionalParams(t *testing.T) {
 	cfg := MySQLConfig{Host: "db.internal", Port: 3307, User: "app", Password: "secret", Database: "agent_prod"}
-	dsn := buildMySQLDSN(cfg)
+	dsn := BuildMySQLDSN(cfg)
 	parsed, err := mysqldriver.ParseDSN(dsn)
 	if err != nil {
 		t.Fatalf("DSN 解析失败: %v", err)

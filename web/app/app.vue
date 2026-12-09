@@ -6,7 +6,11 @@ import ElNotification from 'element-plus/es/components/notification/index'
 import 'element-plus/es/components/notification/style/css'
 
 const {
-  sorted,
+  tasks,
+  page,
+  pageSize,
+  total,
+  goToPage,
   selectedId,
   selected,
   select,
@@ -36,12 +40,16 @@ watch(serverError, (err) => {
 <template>
   <main class="board">
     <TaskList
-      :tasks="sorted"
+      :tasks="tasks"
       :selected-id="selectedId"
       :uploading="uploading"
       :create-error="createError"
+      :page="page"
+      :page-size="pageSize"
+      :total="total"
       @select="select"
       @create="createTask"
+      @page-change="goToPage"
     />
 
     <section class="detail">

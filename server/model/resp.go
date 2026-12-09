@@ -14,11 +14,19 @@ type ApiResp struct {
 }
 
 type SseResp struct {
+	Event     string       `json:"event"` // create | progress | finish
 	TaskId    int64        `json:"taskId"`
 	TaskName  string       `json:"taskName"`
 	Progress  TaskProgress `json:"progress"`
 	Status    string       `json:"status"`
 	UpdatedAt *LocalTime   `json:"updatedAt"`
+}
+
+type PageResult[T any] struct {
+	Page     int   `json:"page"`
+	PageSize int   `json:"pageSize"`
+	Total    int64 `json:"total"`
+	List     []T   `json:"list"`
 }
 
 func SuccessApiResp(c *echo.Context, data any) error {

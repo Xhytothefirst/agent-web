@@ -1,6 +1,7 @@
 package route
 
 import (
+	"agent-web/server/dao"
 	"agent-web/server/global"
 	"agent-web/server/model"
 	pb "agent-web/server/pb/protos"
@@ -29,7 +30,7 @@ func RouteTask() {
 	taskGroup.GET("/search", search)
 	taskGroup.GET("/sse-event", func(c *echo.Context) error {
 		message := &sse.Message{Type: sse.Type("task")}
-		message.AppendData(model.SseResp{TaskId: 1, Status: "start"}.ToSseEvent())
+		message.AppendData(model.SseResp{Event: "progress", TaskId: 1, Status: "start"}.ToSseEvent())
 		err := global.SseServer.Publish(message, global.SseTopic)
 		if err != nil {
 			return global.ErrorHandler(c, err, "事件发布错误")
@@ -180,13 +181,13 @@ func RouteTask() {
 			Serial:     serial,
 		})
 		if err != nil {
-			global.Server.Logger.Error("RPC 调用失败", err)
+			global.Server.Logger.Error("RPC 调用失败", "error", err)
 			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
 			return errors.New("RPC 调用失败")
 		}
 
 		if !resp.Result {
-			global.Server.Logger.Error("后台任务失败", err)
+			global.Server.Logger.Error("后台任务失败", "error", err)
 			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
 			return errors.New("后台任务失败")
 		}
@@ -194,6 +195,7 @@ func RouteTask() {
 		//sse
 		message := &sse.Message{Type: sse.Type("task")}
 		message.AppendData(model.SseResp{
+			Event:    "create",
 			TaskId:   task.ID,
 			TaskName: task.Name,
 			Status:   "start",
@@ -205,7 +207,7 @@ func RouteTask() {
 		}.ToSseEvent())
 		err = global.SseServer.Publish(message, global.SseTopic)
 		if err != nil {
-			global.Server.Logger.Error("发送事件错误", err)
+			global.Server.Logger.Error("发送事件错误", "error", err)
 			return errors.New("发送事件错误")
 		}
 		taskResp, err := service.Copy[model.TaskResp](task)
@@ -246,7 +248,7 @@ func RouteTask() {
 		var task model.Task
 		err = global.Database.First(&task, model.Task{ID: id}).Error
 		if err != nil || task.Result == nil {
-			global.Server.Logger.Error("缺少结果", err)
+			global.Server.Logger.Error("缺少结果", "error", err)
 			return model.FailApiResp(c, "缺少结果")
 		}
 
@@ -257,7 +259,7 @@ func RouteTask() {
 		fsys := os.DirFS(task.Result.ModelOutput.Workspace)
 		info, err := fs.Stat(fsys, task.Result.ModelOutput.Target_file)
 		if err != nil || info.IsDir() {
-			global.Server.Logger.Error("缺少该文件", err)
+			global.Server.Logger.Error("缺少该文件", "error", err)
 			return model.FailApiResp(c, "缺少该文件")
 		}
 		c.Response().Header().Set(echo.HeaderContentDisposition,
@@ -298,23 +300,22 @@ func info(c *echo.Context) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	var task model.Task
-	global.Database.First(&task, model.Task{ID: taskId})
+	task, err := dao.Q.Task.Where(dao.Q.Task.ID.Eq(taskId)).First()
+	if err != nil {
+		return err
+	}
 
 	var cacheTask model.CacheTask
 	cmd := global.Rdb.Get(
 		ctx,
 		TaskInfoKey+strconv.FormatInt(task.ID, 10),
 	)
-	scanErr := cmd.Scan(&cacheTask)
-	if scanErr != nil {
-		global.Server.Logger.Error("redis错误")
-	}
+	nilValErr := cmd.Scan(&cacheTask)
 	taskResp, err := service.Copy[model.TaskResp](task)
 	if err != nil {
 		return global.ErrorHandler(c, err, "复制错误")
 	}
-	if scanErr == nil {
+	if nilValErr == nil {
 		taskResp.Progress = &cacheTask
 	}
 	return model.SuccessApiResp(c, taskResp)
@@ -322,13 +323,33 @@ func info(c *echo.Context) error {
 
 func search(c *echo.Context) error {
 
-	var tasks []model.Task
-	global.Database.Find(&tasks, model.Task{})
+	var pageParam model.PageParam
+	err := c.Bind(&pageParam)
+	if err != nil {
+		global.Server.Logger.Error("search param fail", "error", err)
+		return model.FailApiResp(c, "分页参数错误")
+	}
+
+	pageParam.Normalize()
+	offset := pageParam.Offset()
+	tasks, total, err := dao.Q.Task.Order(dao.Task.CreatedAt.Desc(), dao.Task.ID.Desc()).FindByPage(offset, pageParam.PageSize)
+	if err != nil {
+		global.Server.Logger.Error("search fail", "error", err)
+		return model.FailApiResp(c, "查询失败")
+	}
 	taskResps, err := service.CopyVal[model.TaskResp](tasks)
 	if err != nil {
 		return global.ErrorHandler(c, err, "copy失败")
 	}
-	return model.SuccessApiResp(c, taskResps)
+	if taskResps == nil {
+		taskResps = []model.TaskResp{}
+	}
+	return model.SuccessApiResp(c, model.PageResult[model.TaskResp]{
+		Page:     pageParam.Page,
+		PageSize: pageParam.PageSize,
+		Total:    total,
+		List:     taskResps,
+	})
 }
 
 func SaveTask(uuid string, quantity uint) (*int64, error) {

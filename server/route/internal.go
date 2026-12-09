@@ -57,24 +57,26 @@ func agentResult(c *echo.Context) error {
 	defer cancel()
 
 	status := "start"
+	event := "progress"
 	task := model.Task{ID: *modelOutput.TaskId}
 	if codexTask.IsFinished {
 		err := global.Database.Transaction(func(tx *gorm.DB) error {
 
 			err := tx.Model(&task).Updates(model.Task{Status: "finish", Result: &codexTask}).Error
 			if err != nil {
-				global.Server.Logger.Error("数据库错误", err)
+				global.Server.Logger.Error("数据库错误", "error", err)
 				return errors.New("数据库错误")
 			}
 
 			err = tx.First(&task, model.Task{ID: *modelOutput.TaskId}).Error
 			if err != nil {
-				global.Server.Logger.Error("数据库错误", err)
+				global.Server.Logger.Error("数据库错误", "error", err)
 				return errors.New("数据库错误")
 			}
 			return nil
 		})
 		status = "finish"
+		event = "finish"
 		if err != nil {
 			return global.ErrorHandler(c, err, "")
 		}
@@ -95,6 +97,7 @@ func agentResult(c *echo.Context) error {
 
 	message := &sse.Message{Type: sse.Type("task")}
 	message.AppendData(model.SseResp{
+		Event:  event,
 		TaskId: *modelOutput.TaskId,
 		Status: status,
 		Progress: model.TaskProgress{

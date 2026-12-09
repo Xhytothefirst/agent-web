@@ -5,11 +5,12 @@ model: "qwen-token-plan/qwen3.8-flash"
 mysql:
   host: 127.0.0.1
   port: 3306
-  user: root
+  user: "xray"
   password: "123456"
   database: agent
 
 redis:
   addr: localhost:6379
-  password: ""
+  username: "xray"
+  password: "123456"
   db: 1

@@ -17,6 +17,7 @@ type MySQLConfig struct {
 
 type RedisConfig struct {
 	Addr     string `mapstructure:"addr"`
+	Username string `mapstructure:"Username"`
 	Password string `mapstructure:"password"`
 	DB       int    `mapstructure:"db"`
 }
