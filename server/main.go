@@ -26,6 +26,7 @@ func main() {
 	global.InitRpcClient()
 	global.InitEchoServer()
 	global.InitSseServer()
+	global.InitStripedMutex()
 	route.RouteAgent()
 	route.RouteTask()
 	route.RouteInternal()
