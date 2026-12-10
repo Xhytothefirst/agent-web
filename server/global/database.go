@@ -10,6 +10,7 @@ import (
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/driver/mysql"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -32,10 +33,21 @@ func BuildMySQLDSN(cfg MySQLConfig) string {
 }
 
 func InitDatabase() {
-	dsn := BuildMySQLDSN(Config.ResolvedMySQL())
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		SkipDefaultTransaction: false,
-	})
+	var err error
+	var db *gorm.DB
+	if Config.Database == "mysql" {
+		dsn := BuildMySQLDSN(Config.ResolvedMySQL())
+		db, err = gorm.Open(mysql.Open(dsn), &gorm.Config{
+			SkipDefaultTransaction: false,
+		})
+	} else if Config.Database == "sqlite" {
+		db, err = gorm.Open(sqlite.Open(Config.Sqlite), &gorm.Config{
+			SkipDefaultTransaction: false,
+		})
+	} else {
+		log.Fatalf("数据库错误:%v", err)
+		os.Exit(1)
+	}
 
 	if err != nil {
 		log.Fatalf("数据库错误:%v", err)

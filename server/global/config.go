@@ -15,17 +15,12 @@ type MySQLConfig struct {
 	Database string `mapstructure:"database"`
 }
 
-type RedisConfig struct {
-	Addr     string `mapstructure:"addr"`
-	Username string `mapstructure:"Username"`
-	Password string `mapstructure:"password"`
-	DB       int    `mapstructure:"db"`
-}
-
 type ServerConfig struct {
-	Model string       `mapstructure:"model"`
-	MySQL *MySQLConfig `mapstructure:"mysql"`
-	Redis *RedisConfig `mapstructure:"redis"`
+	Model    string       `mapstructure:"model"`
+	Database string       `mapstructure:"database"`
+	MySQL    *MySQLConfig `mapstructure:"mysql"`
+	Sqlite   string       `mapstructure:"sqlite"`
+	Cache    string       `mapstructure:"cache"`
 }
 
 var Config ServerConfig
@@ -70,25 +65,6 @@ func (c *ServerConfig) ResolvedMySQL() MySQLConfig {
 		cfg.Database = c.MySQL.Database
 	}
 	cfg.Password = c.MySQL.Password
-	return cfg
-}
-
-// ResolvedRedis 返回补齐默认值后的 Redis 连接参数，回退规则同 ResolvedMySQL。
-func (c *ServerConfig) ResolvedRedis() RedisConfig {
-	cfg := RedisConfig{
-		Addr: defaultRedisAddr,
-		DB:   defaultRedisDB,
-	}
-	if c.Redis == nil {
-		return cfg
-	}
-	if c.Redis.Addr != "" {
-		cfg.Addr = c.Redis.Addr
-	}
-	if c.Redis.DB != 0 {
-		cfg.DB = c.Redis.DB
-	}
-	cfg.Password = c.Redis.Password
 	return cfg
 }
 

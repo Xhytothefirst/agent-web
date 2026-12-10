@@ -85,7 +85,7 @@ func RouteTask() {
 		}
 		if len(occupied) == len(devices) {
 			if occupied == nil {
-				occupied = []service.DeviceOccupancy{}
+				occupied = []model.DeviceOccupancy{}
 			}
 			return model.FailApiRespWithData(c, "无空闲抓取设备", map[string]any{"devices": occupied})
 		}
@@ -111,7 +111,7 @@ func RouteTask() {
 				return model.FailApiResp(c, "设备占用查询失败")
 			}
 			if occupied == nil {
-				occupied = []service.DeviceOccupancy{}
+				occupied = []model.DeviceOccupancy{}
 			}
 			return model.FailApiRespWithData(c, "无空闲抓取设备", map[string]any{"devices": occupied})
 		}
@@ -166,11 +166,7 @@ func RouteTask() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 
-		global.Rdb.Set(
-			ctx,
-			TaskInfoKey+strconv.FormatInt(task.ID, 10),
-			model.CacheTask{Current: 0, Total: task.DataQuantity},
-			0)
+		global.TaskCache.Set(TaskInfoKey+strconv.FormatInt(task.ID, 10), model.CacheTask{Current: 0, Total: task.DataQuantity})
 		//grpc
 		resp, err := global.AgentClient.StartTask(ctx, &pb.AgentReq{
 			TaskId:     task.ID,
@@ -297,26 +293,18 @@ func info(c *echo.Context) error {
 		return global.ErrorHandler(c, err, "参数错误")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
 	task, err := dao.Q.Task.Where(dao.Q.Task.ID.Eq(taskId)).First()
 	if err != nil {
 		return err
 	}
 
-	var cacheTask model.CacheTask
-	cmd := global.Rdb.Get(
-		ctx,
-		TaskInfoKey+strconv.FormatInt(task.ID, 10),
-	)
-	nilValErr := cmd.Scan(&cacheTask)
+	val, ok := global.TaskCache.GetIfPresent(TaskInfoKey + strconv.FormatInt(task.ID, 10))
 	taskResp, err := service.Copy[model.TaskResp](task)
 	if err != nil {
 		return global.ErrorHandler(c, err, "复制错误")
 	}
-	if nilValErr == nil {
-		taskResp.Progress = &cacheTask
+	if ok {
+		taskResp.Progress = &val
 	}
 	return model.SuccessApiResp(c, taskResp)
 }

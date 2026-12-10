@@ -1,5 +1,8 @@
 model: "qwen-token-plan/qwen3.8-flash"
 
+#sqlite/mysql可选
+database: "sqlite"
+
 # MySQL / Redis 连接参数（两段均可选：整段删除即回退下方默认值）
 # 注意：段存在时 password 以写入值为准，漏写或 "" 即空密码，不回退默认密码
 mysql:
@@ -9,8 +12,5 @@ mysql:
   password: "123456"
   database: agent
 
-redis:
-  addr: localhost:6379
-  username: "xray"
-  password: "123456"
-  db: 1
+sqlite: "agent.db"
+

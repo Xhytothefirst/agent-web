@@ -21,7 +21,7 @@ func main() {
 	}
 
 	global.LoadConfig()
-	global.InitRedis()
+	global.InitCache()
 	global.InitDatabase()
 	global.InitRpcClient()
 	global.InitEchoServer()

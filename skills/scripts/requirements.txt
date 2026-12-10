@@ -1,0 +1,13 @@
+# 依赖由系统 Python 管理：pip install -r requirements.txt
+# 版本按当前验证可用的系统环境固定（Python 3.14.11）
+
+# 读源表 xlsx（prepare_source.py）
+pandas==3.1.2
+openpyxl==3.1.5
+
+# 采集得物价格（collect_dewu_prices.py）
+# lxml 只经由 uiautomator2 传递依赖带进来，这里显式声明，避免上游改动后突然缺失
+uiautomator2==3.10.2
+lxml==6.2.1
+
+# count_data.py / build_profit_data.py / jsonl_checkpoint.py / row_window.py 仅用标准库，无需依赖

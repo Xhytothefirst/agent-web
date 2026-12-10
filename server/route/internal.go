@@ -86,14 +86,10 @@ func agentResult(c *echo.Context) error {
 			global.Server.Logger.Error("设备锁释放失败", "err", err)
 		}
 
-		global.Rdb.Del(ctx, TaskInfoKey+strconv.FormatInt(task.ID, 10))
+		global.TaskCache.Invalidate(TaskInfoKey + strconv.FormatInt(task.ID, 10))
 	}
 
-	global.Rdb.Set(
-		ctx,
-		TaskInfoKey+strconv.FormatInt(task.ID, 10),
-		model.CacheTask{Current: codexTask.WindowEnd, Total: codexTask.Total},
-		0)
+	global.TaskCache.Set(TaskInfoKey+strconv.FormatInt(task.ID, 10), model.CacheTask{Current: codexTask.WindowEnd, Total: codexTask.Total})
 
 	message := &sse.Message{Type: sse.Type("task")}
 	message.AppendData(model.SseResp{

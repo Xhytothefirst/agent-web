@@ -15,7 +15,7 @@ import (
 // Redis 不可用时跳过（不阻塞无 Redis 环境的纯逻辑测试）。
 func lockTestSetup(t *testing.T, n int) ([]string, func()) {
 	t.Helper()
-	global.InitRedis()
+	global.InitCache()
 	ctx := context.Background()
 	if err := global.Rdb.Ping(ctx).Err(); err != nil {
 		t.Skipf("本机 Redis 不可用: %v", err)

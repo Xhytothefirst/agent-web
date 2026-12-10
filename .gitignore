@@ -14,3 +14,7 @@ server/webdist/public/*
 !server/webdist/public/.gitkeep
 
 **venv
+__pycache__/
+*.pyc
+*.xlxs
+
