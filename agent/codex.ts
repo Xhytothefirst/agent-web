@@ -2,7 +2,7 @@ import { Codex } from "@openai/codex-sdk"
 import z from "zod";
 import fs, { rmdir, rmdirSync } from "node:fs";
 import path from "node:path";
-import api from "./global.js";
+import {api, type LogData, logger} from "./global.js";
 import type {AgentReq} from "./gen/protos/call_agent.js";
 
 
@@ -68,6 +68,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         })
 
         const prompt = "使用dewu-profit-compare skill,抓取数据,窗口是"+start+","+end+";完成后按 outputSchema 返回 JSON。"
+        logger.info({msg:"agent开始执行任务"} as LogData)
         const result = await thread.run(prompt, {
             outputSchema: schema
         })
@@ -76,7 +77,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
 
         output.task_id = agentReq.taskId
         output.workspace = agentReq.workspace
-        console.log(output);
+        logger.info({msg:"agent结束任务",data:output}as LogData)
 
         const codexTask: CodexTask = CodexTaskSchema.parse({
             isFinished: false,
@@ -88,7 +89,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         });
 
         const resp = await api.post("/internal/agent-result", codexTask)
-        console.log("回调结果：" + resp.status);
+        logger.info({msg:"回调结果",data:resp.status}as LogData)
     }
 
     //完成数据抓取,开始导出结果（钉死 repo 脚本路径，禁止重写脚本与额外考据，压缩导出 turn 耗时）
@@ -100,6 +101,7 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         model: agentReq.model,
         skipGitRepoCheck: true
     })
+    logger.info({msg:"agent开始执行最后一个步骤"}as LogData)
     const result = await thread.run(prompt, {
         outputSchema: schema
     })
@@ -114,11 +116,10 @@ async function startTask(agentReq: AgentReq): Promise<void> {
         threadId: thread.id,
         modelOutput: output
     });
-    
+    logger.info({msg:"agent结束任务",data:output}as LogData)
+
     const resp = await api.post("/internal/agent-result", codexTask)
-    console.log("回调结果：" + resp.status);
-    // rmdirSync(workspace)
-    // return output
+    logger.info({msg:"回调结果",data:resp.status}as LogData)
 }
 
 export type { ModelOutput }

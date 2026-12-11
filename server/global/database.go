@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
@@ -41,16 +42,16 @@ func InitDatabase() {
 			SkipDefaultTransaction: false,
 		})
 	} else if Config.Database == "sqlite" {
-		db, err = gorm.Open(sqlite.Open(Config.Sqlite), &gorm.Config{
+		db, err = gorm.Open(sqlite.Open(filepath.Join(DataAbsoluteDir, Config.Sqlite)), &gorm.Config{
 			SkipDefaultTransaction: false,
 		})
 	} else {
-		log.Fatalf("数据库错误:%v", err)
+		log.Fatalf("暂不支持数据库类别:%v", err)
 		os.Exit(1)
 	}
 
 	if err != nil {
-		log.Fatalf("数据库错误:%v", err)
+		log.Fatalf("连接数据库失败:%v", err)
 		os.Exit(1)
 	}
 	Database = db

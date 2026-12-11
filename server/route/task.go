@@ -44,7 +44,7 @@ func RouteTask() {
 			return model.FailApiResp(c, "文件解析失败")
 		}
 
-		path, err := service.UploadFile(file, service.WorkspaceAbsoluteDir)
+		path, err := service.UploadFile(file, global.WorkspaceAbsoluteDir)
 		if err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ func RouteTask() {
 		if err != nil || name == "" || name != filepath.Base(name) {
 			return model.FailApiResp(c, "缺少文件名")
 		}
-		fsys := os.DirFS(service.WorkspaceAbsoluteDir)
+		fsys := os.DirFS(global.WorkspaceAbsoluteDir)
 		info, err := fs.Stat(fsys, name)
 		if err != nil || info.IsDir() {
 			return model.FailApiResp(c, "缺少该文件")
@@ -75,20 +75,10 @@ func RouteTask() {
 		reqCtx := c.Request().Context()
 		devices, err := service.DiscoverDewuDevices(reqCtx)
 		if err != nil {
-			global.Server.Logger.Error("设备发现失败", "err", err)
-			return model.FailApiResp(c, "设备发现失败")
+			global.Server.Logger.Error("缺少设备", "err", err)
+			return model.FailApiResp(c, "缺少设备")
 		}
-		occupied, err := service.OccupiedDevices(reqCtx, devices)
-		if err != nil {
-			global.Server.Logger.Error("设备占用查询失败", "err", err)
-			return model.FailApiResp(c, "设备占用查询失败")
-		}
-		if len(occupied) == len(devices) {
-			if occupied == nil {
-				occupied = []model.DeviceOccupancy{}
-			}
-			return model.FailApiRespWithData(c, "无空闲抓取设备", map[string]any{"devices": occupied})
-		}
+		occupied := service.OccupiedDevices(devices)
 		occupiedSet := make(map[string]bool, len(occupied))
 		for _, o := range occupied {
 			occupiedSet[o.Serial] = true
@@ -99,26 +89,13 @@ func RouteTask() {
 				free = append(free, s)
 			}
 		}
-		serial, err := service.ClaimDevice(reqCtx, free)
-		if err != nil {
-			global.Server.Logger.Error("设备抢占失败", "err", err)
-			return model.FailApiResp(c, "设备抢占失败")
+		serial, ok := service.ClaimDevice(free)
+		if !ok {
+			return model.FailApiResp(c, "抢占设备失败")
 		}
-		if serial == "" {
-			// 并发竞争：空闲设备均被抢走，重查占用信息后拒绝
-			occupied, err = service.OccupiedDevices(reqCtx, devices)
-			if err != nil {
-				return model.FailApiResp(c, "设备占用查询失败")
-			}
-			if occupied == nil {
-				occupied = []model.DeviceOccupancy{}
-			}
-			return model.FailApiRespWithData(c, "无空闲抓取设备", map[string]any{"devices": occupied})
-		}
-
 		uuid, workspace, err := service.InitTaskWorkspace()
 		if err != nil {
-			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
+			_ = service.ReleaseDeviceBySerial(serial)
 			return global.ErrorHandler(c, err, "任务目录创建失败")
 		}
 
@@ -151,19 +128,18 @@ func RouteTask() {
 			return nil
 		})
 		if err != nil {
-			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
+			_ = service.ReleaseDeviceBySerial(serial)
 			return model.FailApiResp(c, err.Error())
 		}
 
 		// 回填锁值标识任务；失败则补偿，不留无主锁
-		if err := service.BackfillDeviceLock(reqCtx, serial, task.ID, task.Name); err != nil {
-			global.Server.Logger.Error("设备锁回填失败", "err", err)
-			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
+		if ok := service.BackfillDeviceLock(reqCtx, serial, task.ID, task.Name); !ok {
+			_ = service.ReleaseDeviceBySerial(serial)
 			return model.FailApiResp(c, "设备锁回填失败")
 		}
 
 		// 超时预算仅覆盖 Redis 写入与 gRPC 启动；文件保存与统计（事务内）不占用此预算
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		ctx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
 		defer cancel()
 
 		global.TaskCache.Set(TaskInfoKey+strconv.FormatInt(task.ID, 10), model.CacheTask{Current: 0, Total: task.DataQuantity})
@@ -178,13 +154,13 @@ func RouteTask() {
 		})
 		if err != nil {
 			global.Server.Logger.Error("RPC 调用失败", "error", err)
-			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
+			_ = service.ReleaseDeviceBySerial(serial)
 			return errors.New("RPC 调用失败")
 		}
 
 		if !resp.Result {
 			global.Server.Logger.Error("后台任务失败", "error", err)
-			_ = service.ReleaseDeviceBySerial(reqCtx, serial)
+			_ = service.ReleaseDeviceBySerial(serial)
 			return errors.New("后台任务失败")
 		}
 
@@ -203,8 +179,8 @@ func RouteTask() {
 		}.ToSseEvent())
 		err = global.SseServer.Publish(message, global.SseTopic)
 		if err != nil {
-			global.Server.Logger.Error("发送事件错误", "error", err)
-			return errors.New("发送事件错误")
+			global.Server.Logger.Error("开始事件错误", "error", err)
+			return errors.New("开始事件错误")
 		}
 		taskResp, err := service.Copy[model.TaskResp](task)
 		if err != nil {
@@ -221,8 +197,8 @@ func RouteTask() {
 	// 只删锁，不改变任务状态。
 	taskGroup.GET("/release-device/:id", func(c *echo.Context) error {
 		if serial, err := echo.QueryParam[string](c, "serial"); err == nil && serial != "" {
-			if err := service.ReleaseDeviceBySerial(c.Request().Context(), serial); err != nil {
-				return global.ErrorHandler(c, err, "设备锁释放失败")
+			if ok := service.ReleaseDeviceBySerial(serial); !ok {
+				return model.FailApiResp(c, "设备锁释放失败")
 			}
 			return model.SuccessApiResp(c, map[string]any{"released": true})
 		}
@@ -230,9 +206,9 @@ func RouteTask() {
 		if err != nil {
 			return model.FailApiResp(c, "参数错误")
 		}
-		released, err := service.ReleaseDeviceByTask(c.Request().Context(), id)
-		if err != nil {
-			return global.ErrorHandler(c, err, "设备锁释放失败")
+		released := service.ReleaseDeviceByTask(id)
+		if !released {
+			return model.FailApiResp(c, "设备锁释放失败")
 		}
 		return model.SuccessApiResp(c, map[string]any{"released": released})
 	})
@@ -276,7 +252,7 @@ func RouteTask() {
 		if err := global.Database.First(&task, model.Task{ID: id}).Error; err != nil {
 			return model.FailApiResp(c, "缺少任务")
 		}
-		workspace := filepath.Join(service.WorkspaceAbsoluteDir, task.Uuid)
+		workspace := filepath.Join(global.WorkspaceAbsoluteDir, task.Uuid)
 		stats, err := service.CountWorkspaceData(c.Request().Context(), workspace)
 		if err != nil {
 			return model.FailApiResp(c, err.Error())

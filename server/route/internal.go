@@ -4,11 +4,9 @@ import (
 	"agent-web/server/global"
 	"agent-web/server/model"
 	"agent-web/server/service"
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/tmaxmax/go-sse"
@@ -30,12 +28,9 @@ func deviceRelease(c *echo.Context) error {
 		return c.JSON(http.StatusBadRequest, "参数错误")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	released, err := service.ReleaseDeviceByTask(ctx, req.TaskId)
-	if err != nil {
-		return global.ErrorHandler(c, err, "设备锁释放失败")
+	released := service.ReleaseDeviceByTask(req.TaskId)
+	if !released {
+		global.Server.Logger.Error("释放锁失败")
 	}
 	return model.SuccessApiResp(c, map[string]any{"released": released})
 }
@@ -52,9 +47,6 @@ func agentResult(c *echo.Context) error {
 	if modelOutput.TaskId == nil {
 		return c.JSON(http.StatusOK, "缺少任务id")
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
 
 	status := "start"
 	event := "progress"
@@ -82,8 +74,8 @@ func agentResult(c *echo.Context) error {
 		}
 
 		// 任务完成：显式释放该任务的设备锁（只删锁；失败仅日志，可人工兑底）
-		if _, err := service.ReleaseDeviceByTask(ctx, *modelOutput.TaskId); err != nil {
-			global.Server.Logger.Error("设备锁释放失败", "err", err)
+		if release := service.ReleaseDeviceByTask(*modelOutput.TaskId); !release {
+			global.Server.Logger.Error("设备锁释放失败")
 		}
 
 		global.TaskCache.Invalidate(TaskInfoKey + strconv.FormatInt(task.ID, 10))

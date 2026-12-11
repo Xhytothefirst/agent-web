@@ -3,8 +3,13 @@ package global
 import (
 	"agent-web/server/model"
 	"agent-web/server/webdist"
+	"io"
 	"io/fs"
+	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -12,12 +17,29 @@ import (
 
 var Server *echo.Echo
 
-func InitEchoServer() {
+func InitEchoServer() func() {
 
 	Server = echo.New()
 
+	// 1. 以追加模式打开（或创建）日志文件
+	logFile, err := os.OpenFile(filepath.Join(DataAbsoluteDir, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+	if err != nil {
+		Server.Logger.Error("日志文件错误", "err", err)
+		os.Exit(1)
+	}
+
+	// 如需同时输出到控制台和文件，使用 io.MultiWriter；只写文件则直接传 logFile
+	multiWriter := io.MultiWriter(os.Stdout, logFile)
+	Server.Logger = slog.New(slog.NewJSONHandler(multiWriter, nil))
+
 	Server.Use(middleware.RequestLogger())
 	Server.Use(middleware.Recover())
+
+	return func() {
+		//Server.Logger.Info("日志文件关闭")
+		log.Printf("close")
+		logFile.Close()
+	}
 
 }
 

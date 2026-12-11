@@ -2,17 +2,22 @@
   "name": "agent",
   "private": true,
   "type": "module",
+  "bin": {
+    "agent-rpc": "./dist/index.js"
+  },
   "scripts": {
     "dev": "tsx watch index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc && node -e \"require('fs').copyFileSync('model_schema.json','dist/model_schema.json')\"",
-    "start": "node dist/index.js"
+    "build": "tsc && cp model_schema.json dist",
+    "start": "node dist/index.js",
+    "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@grpc/grpc-js": "^1.14.7",
     "@openai/codex-sdk": "^0.172.0",
     "axios": "catalog:",
+    "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
