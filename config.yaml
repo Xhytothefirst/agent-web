@@ -1,4 +1,4 @@
-model: "qwen-token-plan/qwen3.8-flash"
+model: "deepseek/deepseek-flash"
 
 #sqlite/mysql可选
 database: "sqlite"

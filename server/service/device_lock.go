@@ -48,7 +48,6 @@ func ClaimDevice(serials []string) (string, bool) {
 		if ok {
 			return serial, true
 		}
-		return "", false
 	}
 	return "", false
 }
@@ -64,9 +63,6 @@ func BackfillDeviceLock(ctx context.Context, serial string, taskId int64, taskNa
 	val.TaskId = taskId
 	val.TaskName = taskName
 	_, ok = global.DeviceCache.Set(key, val)
-	if !ok {
-		return false
-	}
 	return true
 }
 

@@ -155,13 +155,13 @@ func RouteTask() {
 		if err != nil {
 			global.Server.Logger.Error("RPC 调用失败", "error", err)
 			_ = service.ReleaseDeviceBySerial(serial)
-			return errors.New("RPC 调用失败")
+			return model.FailApiResp(c, "RPC 调用失败")
 		}
 
 		if !resp.Result {
 			global.Server.Logger.Error("后台任务失败", "error", err)
 			_ = service.ReleaseDeviceBySerial(serial)
-			return errors.New("后台任务失败")
+			return model.FailApiResp(c, "后台任务失败")
 		}
 
 		//sse
